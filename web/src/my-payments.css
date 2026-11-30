@@ -156,9 +156,12 @@
 @media (max-width: 1023px) {
   .my-payments-page .payments-hero h1 { font-size: clamp(34px,5vw,54px); }
 }
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .my-payments-page .payments-hero { grid-template-columns: minmax(0,1fr); gap: 10px; }
-  .glass-wallet-art { width: min(100%, 340px); }
+  .record-controls :is(input,select) { font-size: 16px; }
+}
+@media (max-width: 767px) {
+  .glass-wallet-art { width: min(100%, 340px); overflow: hidden; }
   .wallet-shadow { opacity: .7; }
   .payment-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .record-controls { width: 100%; grid-template-columns: minmax(0, 1fr) auto; }

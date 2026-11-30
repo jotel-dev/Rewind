@@ -15,7 +15,7 @@
 .recent-agreement-list dl { margin-bottom: 0; }
 .recent-agreement-list dl > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 9px; }
 .recent-agreement-list dt { margin: 0; color: var(--security-muted); font-size: 11px; text-transform: uppercase; }
-.recent-agreement-list dd { font-size: 12px; }
+.recent-agreement-list dd { font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
 .recent-agreements p.recent-coverage { margin: 18px 0 0; font-size: 12px; }
 .testnet-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 32px; }
 .testnet-examples h2 { margin: 0; font-size: 21px; }

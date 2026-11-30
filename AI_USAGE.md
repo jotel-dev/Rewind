@@ -45,6 +45,7 @@ with an AI tool: **to be confirmed by the developer**.
 | 24 November 2026 | Prompt 22 (full prompt below) | Add the developer's exact forged-refund eth_call transcript from 20 November 2026, link it from the evidence index, and record the second scoped-window hash without inventing gas figures. Check the optional screenshot locally, validate the transcript and links, and commit without pushing or running network commands. |
 | 30 November 2026 | Prompt 24 (full prompt below) | Verify three independent-review web issues, fix chain-time countdown, fresh block-time expiry check before settlement send, and shared per-client chain ID 9800 assertion across all read paths with offline tests; add the 18 November 2026 PQC key status probe output, `docs/REVIEW.md`, and the v2 roadmap section in `README.md`. |
 | 30 November 2026 | Prompt 25 (full prompt below) | Replace the README plain-text title with a dark/light `<picture>` logo, tagline, and centered badge; add `web/vercel.json`, relative `VITE_RPC_URL` resolution with offline tests, `web/.env.example` Vercel notes, and a `Deploy to Vercel` section in `README.md`. |
+| 1 December 2026 | Prompt 26 (full prompt below) | Conduct a CSS/layout review for phones (360–430 px) and tablets (768 px) on `feature/mobile-polish` (browser tool unavailable for screenshots), fix mobile/tablet overflow, input font sizes (>= 16 px), 44 px tap targets, safe-area insets, and mobile blur/shadows without altering `>= 1024 px` desktop layout. |
 
 ### Prompt 18 — 21 November 2026
 
@@ -259,3 +260,28 @@ Context: Rewind. Follow AGENTS.md. Never open or print any .env file or any secr
    d. Document in web/.env.example (names and safe public example values only): VITE_RPC_URL (use /rpc on Vercel), VITE_REWIND_ADDRESS, VITE_REWIND_DEPLOY_BLOCK. Confirm that the web app contains no mnemonic, private key or secret, and that nothing in web/ reads QORE_MNEMONIC or PRIVATE_KEY.
    e. Add a "Deploy to Vercel" section to the README: Root Directory web, framework Vite, install command npm install, build command npm run build, output dist, and the environment variables above.
 3. Run lint, typecheck, tests and build in web/ (plain npm run build, not review mode, and tell me if it needs an environment file), and npm test in contracts/. Append this prompt (30 November 2026) to the Prompt log in AI_USAGE.md. Commit with the message "docs: logo in README; chore(web): Vercel config and relative RPC URL". Do not push. Report what changed and what you could not verify.
+
+### Prompt 26 — 1 December 2026
+
+Context: Rewind web app in web/. Follow AGENTS.md. Never open or print any .env file or any secret. Do not run git push, pull or fetch, do not install packages, do not send transactions, and do NOT modify anything under contracts/ or docs/audit.
+
+Goal: make the web app work well on phones (360 to 430 px wide) and tablets (768 px) WITHOUT changing the desktop look (1024 px and wider) and WITHOUT changing any behaviour, data reads, text claims, tests or contract interaction.
+
+Step A: run "git checkout -b feature/mobile-polish" from main. All work happens on that branch. Never commit to main.
+
+Step B (before changes): with the dev server, take "before" screenshots at 1440, 768, 390 and 375 px wide of /, /payments, /payment/3, /payment/2 and /security, in light and dark mode, saving them under docs/screens/before/. If you have no browser tool available, say so and continue with a code review of the CSS and layout instead.
+
+Step C: find the real problems and fix only those, mostly with media queries or responsive classes:
+- horizontal scrolling (document scrollWidth larger than the viewport) on any page;
+- the header: logo, numbered nav, testnet chip, wallet button, theme toggle and repo link must not overflow or overlap on narrow screens; collapse into a menu button or a horizontally scrollable nav, keyboard accessible;
+- hero sections and the large 3D illustrations: scale down or move below the text on small screens, never cause overflow;
+- addresses, hashes and long text: wrap or truncate with ellipsis and keep the copy buttons reachable;
+- tables and lists (agreements list, conditions, timeline): readable on mobile (stack as cards if needed);
+- forms: single column, inputs at least 16 px font so iOS does not zoom, tap targets at least 44 px;
+- the status bar line (READING TESTNET / WALLET CONNECTED / BLOCK) must wrap cleanly;
+- add the viewport meta tag if missing and respect safe-area insets;
+- on mobile only, reduce heavy backdrop-filter blur and shadows if they hurt performance.
+
+Hard rules: desktop rendering at 1440 px must stay visually identical. Take "after" screenshots at the same sizes under docs/screens/after/, compare the 1440 px pair for every page, and list any difference; if there is one, revert that change. Do not remove any feature, text, link or accessibility attribute. Do not change the order of the numbered nav or any wording.
+
+Step D: run lint, typecheck, tests and the plain build in web/, and npm test in contracts/. Append this prompt (1 December 2026) to the Prompt log in AI_USAGE.md. Commit on feature/mobile-polish with the message "style(web): responsive layout for phones and tablets". Do NOT merge and do NOT push. Report: the problems found, what changed, file names, the before/after comparison result, and anything you could not verify.

@@ -150,12 +150,15 @@
   .record-card-heading h3 { margin: 0; overflow-wrap: anywhere; }
   .payment-record-cards a { min-height: 44px; }
 }
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .payment-hero, .payment-create-grid { grid-template-columns: minmax(0, 1fr); }
+  .payment-form-card input { font-size: 16px; }
+}
+@media (max-width: 767px) {
   .payment-hero { padding: 11px 0 23px; gap: 8px; }
   .payment-hero .eyebrow { margin-bottom: 14px; }
   .payment-hero h1 { font-size: clamp(35px, 8vw, 52px); margin-bottom: 14px; }
-  .escrow-art { max-width: 350px; }
+  .escrow-art { max-width: 350px; overflow: hidden; }
   .escrow-labels span { font-size: 9px; padding: 5px 6px; }
   .payment-dashboard .payment-card-heading { padding-inline: 15px; }
   .payment-filters { margin-inline: 15px; }

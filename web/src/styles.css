@@ -14,3 +14,20 @@ main{max-width:1200px;margin:0 auto;padding:0 36px 80px;outline:none}.context-ba
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 .empty-copy{font-size:12px;line-height:1.8;color:var(--muted);max-width:420px;margin:0 auto} [data-theme=dark]{--button:#050505;--button-text:#fff} [data-theme=dark] .button.primary,[data-theme=dark] .connect-button{border-color:#777} @media(max-width:600px){.code-link{display:inline-flex}}
+@media(max-width:900px){
+  html,body{overflow-x:clip}
+  .create-grid,.payment-grid{grid-template-columns:minmax(0,1fr)}
+  input,textarea,select,.mono-input{font-size:16px}
+  .button,.timeline a,.verification-links a{min-height:44px}
+  .timeline a{display:inline-flex;align-items:center;gap:6px}
+  .detail-list dd{min-width:0;overflow-wrap:anywhere}
+  .security-header .header-inner{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+  main{padding-left:max(17px,env(safe-area-inset-left));padding-right:max(17px,env(safe-area-inset-right))}
+  .site-footer{padding-left:max(17px,env(safe-area-inset-left));padding-right:max(17px,env(safe-area-inset-right));padding-bottom:max(25px,env(safe-area-inset-bottom))}
+}
+@media(max-width:600px){
+  .header-inner{gap:0 10px}
+  .context-bar{gap:8px 14px}
+  .context-bar .mono{font-size:9px}
+  .security-header .connect-button{max-width:148px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}

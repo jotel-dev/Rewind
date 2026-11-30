@@ -279,8 +279,11 @@ header.security-header {
 @media (max-width: 767px) {
   .security-comparison, .security-notes { grid-template-columns: minmax(0, 1fr); }
   .security-comparison > section + section { border-left: 0; border-top: 1px solid var(--security-rule); }
-  .security-page::before { opacity: .56; }
+  .security-page::before { inset: -68px 0 auto; opacity: .56; }
   .stack-explanation { margin-inline: 0; }
+  .security-glass, .security-cta .security-secondary { backdrop-filter: blur(6px); }
+  .security-glass { box-shadow: 0 4px 14px #354b9514; }
+  [data-theme="dark"] .security-glass { box-shadow: 0 4px 14px #0004; }
 }
 @media (max-width: 600px) {
   .security-header .header-actions > .code-link { display: inline-flex; }
