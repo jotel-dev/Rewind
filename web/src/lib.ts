@@ -61,6 +61,45 @@ export function parseSignature(text: string, id: bigint, action: SettlementActio
   return { ...metadata, signature: signature as Hex };
 }
 
+export const TESTNET_CHAIN_ID = 9800;
+const verifiedClients = new WeakMap<object, Promise<void>>();
+
+export function assertTestnetRpc(client: { getChainId: () => Promise<number> }): Promise<void> {
+  const existing = verifiedClients.get(client);
+  if (existing) return existing;
+  const check = (async () => {
+    const chainId = await client.getChainId();
+    if (chainId !== TESTNET_CHAIN_ID) {
+      throw new InputError(`The configured RPC is on chain ${chainId}, not QoreChain testnet (${TESTNET_CHAIN_ID}).`);
+    }
+  })().catch((error) => {
+    verifiedClients.delete(client);
+    throw error;
+  });
+  verifiedClients.set(client, check);
+  return check;
+}
+
+export async function assertFreshExpiry(
+  client: { getChainId: () => Promise<number>; getBlock: () => Promise<{ timestamp: bigint }> },
+  validUntil: bigint,
+): Promise<void> {
+  await assertTestnetRpc(client);
+  const block = await client.getBlock();
+  if (validUntil < block.timestamp) {
+    throw new InputError("This signature's validUntil expiry has passed on-chain. Generate a new signature before sending.");
+  }
+}
+
+export function formatCountdown(deadline: bigint, now: bigint): string {
+  const seconds = Number(deadline - now);
+  if (seconds <= 0) return "Deadline passed";
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${days ? `${days}d ` : ""}${hours}h ${minutes}m ${seconds % 60}s remaining`;
+}
+
 export function validatedParty(value: string): Address {
   try { return getAddress(value); } catch { throw new InputError("Enter a valid seller 0x address."); }
 }

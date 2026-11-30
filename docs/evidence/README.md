@@ -36,6 +36,7 @@ Missing screenshot file: `attack-forged-refund.png`.
 - [Forged refund simulation](terminal-output.md#forged-refund-attack-demo-refund-forged-1)
 - [Out-of-scope transfer attempt](terminal-output.md#out-of-scope-transfer-attempt-attack-demo-transfer-out---send)
 - [Scoped window status](terminal-output.md#scoped-window-status-shortly-after-opening)
+- [PQC key status probe (probe-pqc.ts)](terminal-output.md#pqc-key-status-probe-probe-pqcts)
 
 ## What this shows
 

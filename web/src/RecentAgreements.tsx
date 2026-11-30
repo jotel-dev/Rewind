@@ -1,7 +1,7 @@
 import { useAgreement, useAgreements } from "./chain.js";
 import { agreementCoverage } from "./agreements.js";
 import { Badge, Icon, Notice } from "./components.js";
-import { qor, short } from "./lib.js";
+import { qor, safeError, short } from "./lib.js";
 import "./recent-agreements.css";
 
 type Navigation = { navigate: (path: string) => void };
@@ -15,7 +15,7 @@ export function RecentAgreements({ navigate, compact = false }: Navigation & { c
         {compact && <a href="/payments" onClick={(event) => { event.preventDefault(); navigate("/payments"); }}>View more <Icon size={14} /></a>}
       </div>
       {query.isPending ? <p role="status">Loading recent agreements…</p>
-        : query.error ? <Notice error>Could not load recent agreements from testnet.
+        : query.error ? <Notice error>Could not load recent agreements from testnet. {safeError(query.error)}
           <button className="inline-button" type="button" onClick={() => void query.refetch()}>Retry reads</button>
         </Notice>
         : !query.data?.payments.length ? <p role="status">No agreements found on this contract.</p>

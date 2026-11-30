@@ -50,3 +50,17 @@ PASS: Chain rejected the broadcast with a recognized window refusal (exhausted).
 ```
 
 Control: in the same live window, createAgreement to the Rewind contract succeeded (agreement 3, transaction 0x401cfe0a0a7244cef86479e4fc0301b7555f3113b8d4b8c8d519bbb718e08f79), so the window had not run out of transactions. This is supporting evidence, not a controlled comparison with an unscoped window.
+
+## PQC key status probe (probe-pqc.ts)
+
+Copied from the developer's terminal on 18 November 2026; this was a read-only `eth_call`.
+
+```text
+chainId: 9800
+account: 0x42B70a2Be6F875989b18DA907639479802101DB8
+ABI shape: 4-output
+registered: true
+algorithmId: 1
+public key length: 2592 bytes
+possessionProven: true
+```

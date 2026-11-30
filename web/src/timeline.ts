@@ -1,5 +1,5 @@
 import { parseAbi, type Address, type Hex } from "viem";
-import { states } from "./lib.js";
+import { assertTestnetRpc, states } from "./lib.js";
 
 // Public RewindModule#Rewind receipt in contracts/ignition/deployments/chain-9800/journal.jsonl.
 export const DEFAULT_DEPLOY_BLOCK = 10_320_988n;
@@ -17,6 +17,7 @@ export type TimelineLog = {
   eventName: typeof eventAbi[number]["name"];
 };
 type TimelineClient = {
+  getChainId: () => Promise<number>;
   getBlockNumber: () => Promise<bigint>;
   getLogs: (request: { address: Address; event: typeof eventAbi[number]; args: { id: bigint }; fromBlock: bigint; toBlock: bigint; strict: true }) => Promise<TimelineLog[]>;
 };
@@ -44,6 +45,7 @@ async function retry<T>(read: () => Promise<T>): Promise<T> {
 
 /** Snapshot the upper block, filter at the RPC, and never turn failed reads into empty history. */
 export async function readTimeline(client: TimelineClient, contract: Address, id: bigint, deployBlock: bigint | undefined): Promise<Timeline> {
+  await assertTestnetRpc(client);
   const latest = await retry(() => client.getBlockNumber());
   if (deployBlock !== undefined && deployBlock > latest) throw new Error("The configured Rewind deployment block is newer than the RPC's latest block.");
   const backwards = deployBlock === undefined;

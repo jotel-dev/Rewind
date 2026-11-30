@@ -43,6 +43,7 @@ with an AI tool: **to be confirmed by the developer**.
 | 21 November 2026 | Prompt 20 (full prompt below) | Read each agreement's indexed events from deployment block 10320988, verified in the public Ignition receipt; add an unknown-block fallback capped at 600,000 blocks, 20,000-block requests with four concurrent reads and retries, per-ID memory caching, scan coverage and state-inconsistency notes. Document the public setting without reading environment files, add mocked offline tests, run frontend checks and simulated contract tests, and commit locally without pushing. |
 | 22 November 2026 | Prompt 21 (full prompt below) | Rewrite the root README for judges using repository source, evidence, audit notes and current simulated test output (240 passing). Preserve the QoreChain badge and existing credits/licence, distinguish sent transactions from simulations and unresolved evidence, retain limitations, document the read-only review path and manual setup, and commit locally without pushing. |
 | 24 November 2026 | Prompt 22 (full prompt below) | Add the developer's exact forged-refund eth_call transcript from 20 November 2026, link it from the evidence index, and record the second scoped-window hash without inventing gas figures. Check the optional screenshot locally, validate the transcript and links, and commit without pushing or running network commands. |
+| 30 November 2026 | Prompt 24 (full prompt below) | Verify three independent-review web issues, fix chain-time countdown, fresh block-time expiry check before settlement send, and shared per-client chain ID 9800 assertion across all read paths with offline tests; add the 18 November 2026 PQC key status probe output, `docs/REVIEW.md`, and the v2 roadmap section in `README.md`. |
 
 ### Prompt 18 — 21 November 2026
 
@@ -219,3 +220,27 @@ environment files were opened and no network commands or transactions were run.
 
 Context: Rewind. Follow AGENTS.md. Never open or print any .env file. Do not run any network command, git push, pull or fetch.
 In docs/evidence/terminal-output.md, change the heading "Scoped window status (about 7 minutes after opening)" to "Scoped window status (shortly after opening)". Check docs/evidence/README.md, README.md and docs/AUDIT.md for the same "7 minutes" claim and fix it the same way if present. Change nothing else. Append this prompt (25 November 2026) to the Prompt log in AI_USAGE.md. Commit with the message "docs: remove an unsupported timing claim". Do not push. Report what changed.
+
+### Prompt 24 — 30 November 2026
+
+Context: Rewind. Follow AGENTS.md. Never open or print any .env file or any secret. Do not run git push, pull or fetch, do not install packages, do not send transactions, and do NOT modify anything under contracts/contracts, contracts/ignition or docs/audit (the deployed contract and the audited source must stay unchanged).
+
+An independent review reported these web issues. For each one, first verify it in the code (file and line) and say whether you reproduced it; fix only the ones you can confirm, and say so plainly for any you cannot.
+1. Countdown in web/src/Payment.tsx compares the agreement deadline with the browser clock (Date.now) while the rest of the page uses chain time from the latest block. Make it use the chain timestamp from the head data and tick from that.
+2. SignaturePanel computes "expired" from a stale chain time that refreshes every 15 seconds. Before sending a release or refund, read the latest block timestamp and refuse to send (with a clear message) if the signature's validUntil has passed.
+3. useAgreement, useTimeline and the agreement enumeration do not assert that the RPC reports chain id 9800 (only useHead does). Add one shared check, cached per client, used by all read paths, with a clear error state (a wrong chain must never look like "no payments").
+Add offline tests for each confirmed fix. Run lint, typecheck, tests and build in web/, and npm test in contracts/.
+
+Docs:
+4. Add docs/evidence/terminal-output.md section "PQC key status probe (probe-pqc.ts)" with this exact output, unedited, in a fenced text block, with one line saying it was copied from the developer's terminal on 18 November 2026 and was a read-only eth_call:
+chainId: 9800
+account: 0x42B70a2Be6F875989b18DA907639479802101DB8
+ABI shape: 4-output
+registered: true
+algorithmId: 1
+public key length: 2592 bytes
+possessionProven: true
+Link it from docs/evidence/README.md. In README.md and docs/AUDIT.md, anywhere the four-output pqcKeyStatus shape is described as unconfirmed, say it was confirmed on testnet on 18 November 2026 and link this section (do not touch the contract source or its comments).
+5. Create docs/REVIEW.md, "Independent AI code review, 30 November 2026": a table of the findings (4 bugs and 5 contract hardening ideas: authorisation lifetime cap, post-fulfilment timeout, pull-payment, PQ-signed markFulfilled, reject zero termsHash), each with status "fixed in web", "not reproduced" or "deferred to v2", with a one-line reason for each. State that contract changes were deliberately deferred because they require a redeploy that would invalidate the on-chain evidence and the audited source, and that the deployed contract currently accepts a zero termsHash. Do not claim anything you did not verify.
+6. Add a short "Roadmap (v2, not implemented)" section to README.md listing the five contract ideas, clearly marked as not done, linking docs/REVIEW.md.
+7. Append this prompt (30 November 2026) to the Prompt log in AI_USAGE.md. Commit with the message "fix(web): chain-time countdown and chain checks; docs: add review and probe evidence". Do not push. Report what changed and what you could not reproduce.

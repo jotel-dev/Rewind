@@ -13,27 +13,32 @@ for (const file of ["timeline", "chain", "agreements", "lib", "abi/rewind"]) {
 }
 await writeFile(new URL("config.js", directory), 'export const CONTRACT = "0x0000000000000000000000000000000000000011"; export const DEPLOY_BLOCK = 10320988n; export const publicClient = {};\n');
 const { CONTRACT, publicClient } = await import(new URL("config.js", directory));
+const { safeError } = await import(new URL("lib.js", directory));
 const { readTimeline, timelineInconsistency, parseDeployBlock, DEFAULT_DEPLOY_BLOCK, TIMELINE_CHUNK, TIMELINE_SCAN_LIMIT } = await import(new URL("timeline.js", directory));
 const { timelineQueryOptions } = await import(new URL("chain.js", directory));
 
 function event(eventName, blockNumber, logIndex = 0, id = 2n) {
   return { eventName, blockNumber, logIndex, args: { id }, transactionHash: `0x${blockNumber.toString(16).padStart(64, "0")}` };
 }
-function mock(latest, logs = [], fail = () => false) {
+function mock(latest, logs = [], fail = () => false, chainId = 9800) {
   const calls = [];
   let active = 0;
   let maximum = 0;
-  publicClient.getBlockNumber = async () => latest;
-  publicClient.getLogs = async (request) => {
-    calls.push(request);
-    active++;
-    maximum = Math.max(active, maximum);
-    await Promise.resolve();
-    active--;
-    if (fail(request, calls)) throw new Error("Offline RPC failure");
-    return logs.filter((log) => log.eventName === request.event.name && log.args.id === request.args.id && log.blockNumber >= request.fromBlock && log.blockNumber <= request.toBlock);
+  const client = {
+    getChainId: async () => chainId,
+    getBlockNumber: async () => latest,
+    getLogs: async (request) => {
+      calls.push(request);
+      active++;
+      maximum = Math.max(active, maximum);
+      await Promise.resolve();
+      active--;
+      if (fail(request, calls)) throw new Error("Offline RPC failure");
+      return logs.filter((log) => log.eventName === request.event.name && log.args.id === request.args.id && log.blockNumber >= request.fromBlock && log.blockNumber <= request.toBlock);
+    },
   };
-  return { calls, maximum: () => maximum };
+  Object.assign(publicClient, client);
+  return { client, calls, maximum: () => maximum };
 }
 
 describe("Agreement timeline (offline)", () => {
@@ -167,5 +172,11 @@ describe("Agreement timeline (offline)", () => {
       assert.equal(cache.getQueryState(options.queryKey).status, "error");
       assert.equal(cache.getQueryData(options.queryKey), first);
     } finally { cache.clear(); }
+  });
+
+  it("rejects timeline reads when the RPC reports a non-9800 chain ID", async () => {
+    const { client, calls } = mock(100n, [], () => false, 1);
+    await assert.rejects(readTimeline(client, CONTRACT, 2n, 0n), (error) => safeError(error).includes("9800"));
+    assert.equal(calls.length, 0);
   });
 });

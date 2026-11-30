@@ -2,16 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { CONTRACT, DEPLOY_BLOCK, publicClient } from "./config.js";
 import { rewindAbi } from "./abi/rewind.js";
 import { enumerateAgreements } from "./agreements.js";
+import { assertTestnetRpc } from "./lib.js";
 import { readTimeline } from "./timeline.js";
 
 export function useHead() {
   return useQuery({ queryKey: ["head", CONTRACT], queryFn: async () => {
-    if (await publicClient.getChainId() !== 9800) throw new Error("Wrong RPC chain");
+    await assertTestnetRpc(publicClient);
     return publicClient.getBlock();
   }, refetchInterval: 15000, retry: 1 });
 }
 export function useAgreement(id: bigint | undefined) {
-  return useQuery({ queryKey: ["agreement", CONTRACT, id?.toString()], queryFn: () => publicClient.readContract({ address: CONTRACT, abi: rewindAbi, functionName: "getAgreement", args: [id!] }), enabled: id !== undefined, refetchInterval: 15000, retry: 1 });
+  return useQuery({ queryKey: ["agreement", CONTRACT, id?.toString()], queryFn: async () => {
+    await assertTestnetRpc(publicClient);
+    return publicClient.readContract({ address: CONTRACT, abi: rewindAbi, functionName: "getAgreement", args: [id!] });
+  }, enabled: id !== undefined, refetchInterval: 15000, retry: 1 });
 }
 
 /** All lists share TanStack Query's in-memory cache, including disconnected views. */

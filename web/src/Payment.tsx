@@ -7,23 +7,26 @@ import { CONTRACT, publicClient, transactionUrl, addressUrl } from "./config.js"
 import { useAgreement, useHead, useTimeline } from "./chain.js";
 import { TIMELINE_SCAN_LIMIT, timelineInconsistency } from "./timeline.js";
 import { Badge, ChainText, Empty, Icon, Notice, TransactionStatus, useTransaction } from "./components.js";
-import { parseSignature, paymentId, qor, safeError, sameAddress, short, utc, type ImportedSignature, type SettlementAction } from "./lib.js";
+import { assertFreshExpiry, assertTestnetRpc, formatCountdown, parseSignature, paymentId, qor, safeError, sameAddress, short, utc, type ImportedSignature, type SettlementAction } from "./lib.js";
 
-function Countdown({ deadline }: { deadline: bigint }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
-  const seconds = Math.floor(Number(deadline) - now / 1000);
-  if (seconds <= 0) return <span>Deadline passed</span>;
-  const days = Math.floor(seconds / 86400); const hours = Math.floor(seconds % 86400 / 3600); const minutes = Math.floor(seconds % 3600 / 60);
-  return <span>{days ? `${days}d ` : ""}{hours}h {minutes}m {seconds % 60}s remaining</span>;
+function Countdown({ deadline, now, unavailable }: { deadline: bigint; now: bigint | undefined; unavailable: boolean }) {
+  const [elapsed, setElapsed] = useState(0n);
+  useEffect(() => {
+    setElapsed(0n);
+    if (now === undefined) return;
+    const timer = window.setInterval(() => setElapsed((value) => value + 1n), 1000);
+    return () => window.clearInterval(timer);
+  }, [now]);
+  if (now === undefined) return <span>{unavailable ? "Chain time unavailable" : "Reading chain time…"}</span>;
+  return <span>{formatCountdown(deadline, now + elapsed)}</span>;
 }
 
 function SignaturePanel({ id, action, now, afterSend }: { id: bigint; action: SettlementAction; now: bigint; afterSend: () => void }) {
   const [validUntil, setValidUntil] = useState(() => (now + 1800n).toString());
   const [acceptedText, setAcceptedText] = useState(""); const [imported, setImported] = useState<ImportedSignature>();
-  const [error, setError] = useState(""); const tx = useTransaction();
+  const [error, setError] = useState(""); const [checking, setChecking] = useState(false); const tx = useTransaction();
   const expiry = /^[0-9]{1,78}$/.test(validUntil) && BigInt(validUntil) > 0n && BigInt(validUntil) < 1n << 256n ? BigInt(validUntil) : undefined;
-  const digest = useQuery({ queryKey: ["digest", CONTRACT, id.toString(), action, validUntil], queryFn: () => publicClient.readContract({ address: CONTRACT, abi: rewindAbi, functionName: "digestFor", args: [id, action === "release" ? 1 : 2, expiry!] }), enabled: expiry !== undefined, retry: 1 });
+  const digest = useQuery({ queryKey: ["digest", CONTRACT, id.toString(), action, validUntil], queryFn: async () => { await assertTestnetRpc(publicClient); return publicClient.readContract({ address: CONTRACT, abi: rewindAbi, functionName: "digestFor", args: [id, action === "release" ? 1 : 2, expiry!] }); }, enabled: expiry !== undefined, retry: 1 });
   function accept(text: string) {
     if (!text.trim()) { setAcceptedText(""); setImported(undefined); setError(""); return; }
     try {
@@ -36,6 +39,16 @@ function SignaturePanel({ id, action, now, afterSend }: { id: bigint; action: Se
   const expired = expiry === undefined || expiry < now;
   async function settle() {
     if (!imported || !match || expired || expiry === undefined) return;
+    setError("");
+    setChecking(true);
+    try {
+      await assertFreshExpiry(publicClient, expiry);
+    } catch (failure) {
+      setError(safeError(failure));
+      return;
+    } finally {
+      setChecking(false);
+    }
     const receipt = await tx.submit(encodeFunctionData({ abi: rewindAbi, functionName: action, args: [id, expiry, imported.signature] }));
     if (receipt) { setImported(undefined); setAcceptedText(""); afterSend(); }
   }
@@ -50,7 +63,7 @@ function SignaturePanel({ id, action, now, afterSend }: { id: bigint; action: Se
     {error && <Notice error>{error}</Notice>}
     {imported && <div className="verification-list"><p><Icon name="check" />4,627-byte signature</p><p><Icon name="check" />{imported.id ? "ID and action match" : "Raw signature: no ID/action metadata"}</p><p><Icon name={match && imported.digest ? "check" : "clock"} />{digest.isFetching ? "Checking digest…" : imported.digest ? match ? "Digest matches digestFor" : "Digest mismatch — cannot send" : "Digest shown; raw signature verification happens on-chain"}</p></div>}
     {expired && <Notice error>Choose a valid expiry in the future or generate a new signature file.</Notice>}
-    <button type="button" className="button primary full-width" disabled={!match || expired || digest.isFetching || tx.busy} onClick={() => void settle()}><Icon name="shield" />{tx.busy ? "PROCESSING…" : `AUTHORISE ${action.toUpperCase()}`}<Icon /></button><TransactionStatus tx={tx} />
+    <button type="button" className="button primary full-width" disabled={!match || expired || digest.isFetching || checking || tx.busy} onClick={() => void settle()}><Icon name="shield" />{checking ? "CHECKING BLOCK TIME…" : tx.busy ? "PROCESSING…" : `AUTHORISE ${action.toUpperCase()}`}<Icon /></button><TransactionStatus tx={tx} />
   </section>;
 }
 
@@ -70,7 +83,7 @@ export function Payment({ rawId }: { rawId: string }) {
   return <><div className="page-heading compact"><div><p className="eyebrow">ON-CHAIN AGREEMENT / {id.toString().padStart(4, "0")}</p><h1>Payment #{id.toString()}</h1><p className="lede">The agreement, exactly as recorded on testnet.</p></div>{current && <Badge state={current.state} />}</div>
     {agreement.isPending && <Notice>Reading getAgreement from QoreChain testnet…</Notice>}
     {agreement.error && <Notice error>{safeError(agreement.error)} <button className="inline-button" onClick={() => void agreement.refetch()}>Retry</button></Notice>}
-    {current && <><div className="payment-grid"><section className="panel agreement-details"><div className="panel-heading"><h2>Agreement details</h2><span className="eyebrow">CHAIN 9800</span></div><div className="amount-display"><span className="eyebrow">ESCROW AMOUNT</span><p>{qor(current.amount)} <span>QOR</span></p><span className="field-help">{current.state === 3 || current.state === 4 ? "Settled agreement amount" : "Held by the escrow contract"}</span></div><dl className="detail-list"><div><dt>BUYER {buyer ? "· YOU" : ""}</dt><dd><a href={addressUrl(current.buyer)} target="_blank" rel="noreferrer"><ChainText>{current.buyer}</ChainText></a></dd></div><div><dt>SELLER {seller ? "· YOU" : ""}</dt><dd><a href={addressUrl(current.seller)} target="_blank" rel="noreferrer"><ChainText>{current.seller}</ChainText></a></dd></div><div><dt>TERMS HASH</dt><dd><ChainText>{current.termsHash}</ChainText><p className="field-help">The original order text is not stored on-chain.</p></dd></div><div><dt>FULFILMENT DEADLINE</dt><dd>{utc(current.fulfilBy)}<p className="mono countdown"><Icon name="clock" size={14} /><Countdown deadline={current.fulfilBy} /></p></dd></div></dl></section>
+    {current && <><div className="payment-grid"><section className="panel agreement-details"><div className="panel-heading"><h2>Agreement details</h2><span className="eyebrow">CHAIN 9800</span></div><div className="amount-display"><span className="eyebrow">ESCROW AMOUNT</span><p>{qor(current.amount)} <span>QOR</span></p><span className="field-help">{current.state === 3 || current.state === 4 ? "Settled agreement amount" : "Held by the escrow contract"}</span></div><dl className="detail-list"><div><dt>BUYER {buyer ? "· YOU" : ""}</dt><dd><a href={addressUrl(current.buyer)} target="_blank" rel="noreferrer"><ChainText>{current.buyer}</ChainText></a></dd></div><div><dt>SELLER {seller ? "· YOU" : ""}</dt><dd><a href={addressUrl(current.seller)} target="_blank" rel="noreferrer"><ChainText>{current.seller}</ChainText></a></dd></div><div><dt>TERMS HASH</dt><dd><ChainText>{current.termsHash}</ChainText><p className="field-help">The original order text is not stored on-chain.</p></dd></div><div><dt>FULFILMENT DEADLINE</dt><dd>{utc(current.fulfilBy)}<p className="mono countdown"><Icon name="clock" size={14} /><Countdown deadline={current.fulfilBy} now={now} unavailable={Boolean(head.error)} /></p></dd></div></dl></section>
       <aside>{action && now !== undefined ? <SignaturePanel key={`${id}-${action}`} id={id} action={action} now={now} afterSend={refresh} /> : <section className="panel action-panel"><p className="eyebrow">NEXT ACTION</p><h2>{current.state === 3 ? "Payment released." : current.state === 4 ? "Payment refunded." : "Every step, authorised."}</h2>
         {seller && current.state === 1 && now !== undefined && now < current.fulfilBy ? <><p>Mark fulfilment only once you have completed the agreed work. The buyer must then authorise release.</p><button className="button primary full-width" disabled={!canSend || tx.busy} onClick={async () => { const receipt = await tx.submit(encodeFunctionData({ abi: rewindAbi, functionName: "markFulfilled", args: [id] })); if (receipt) refresh(); }}><Icon name="check" />MARK FULFILLED</button><TransactionStatus tx={tx} /></> : <p>{current.state === 3 ? "The escrow paid the stored seller. This agreement is terminal." : current.state === 4 ? "The escrow paid the stored buyer. This agreement is terminal." : !address ? "Connect the stored buyer or seller wallet to see available actions." : !canSend ? "Switch to QoreChain testnet to act on this agreement." : buyer && current.state === 1 ? "The seller can mark fulfilment before the deadline. If it remains unfulfilled, you can authorise a refund after the deadline." : seller && current.state === 2 ? "Waiting for the buyer's post-quantum authorisation to release payment." : seller && current.state === 1 ? "The fulfilment deadline has passed. The buyer can authorise a refund." : "Only the stored buyer and seller can act on this agreement."}</p>}
         {head.isPending && <p>Reading chain time…</p>}{head.error && <p role="alert">Chain time is unavailable; actions remain disabled.</p>}<p className="field-help">A fulfilled agreement has no timeout refund. No admin can intervene.</p></section>}</aside>

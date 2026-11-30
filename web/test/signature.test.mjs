@@ -9,7 +9,7 @@ for (const file of ["lib", "abi/rewind"]) {
   const result = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
   await writeFile(new URL(`../.review/tests/${file}.js`, import.meta.url), result.outputText);
 }
-const { parseSignature, paymentId, safeError } = await import("../.review/tests/lib.js");
+const { assertFreshExpiry, assertTestnetRpc, formatCountdown, parseSignature, paymentId, safeError } = await import("../.review/tests/lib.js");
 const signature = `0x${"ab".repeat(4627)}`;
 const digest = `0x${"cd".repeat(32)}`;
 const exported = { id: "2", action: "refund", validUntil: "1800000000", digest, signature };
@@ -43,5 +43,31 @@ describe("Public signature import", () => {
   it("bounds payment IDs to positive uint256 values", () => {
     assert.equal(paymentId("2"), 2n);
     for (const value of ["0", "-1", "1.5", "bad", (1n << 256n).toString()]) assert.equal(paymentId(value), undefined);
+  });
+  it("formats countdowns from chain timestamps rather than wall-clock time", () => {
+    assert.equal(formatCountdown(1000n, 1000n), "Deadline passed");
+    assert.equal(formatCountdown(1000n, 1005n), "Deadline passed");
+    assert.equal(formatCountdown(90061n, 0n), "1d 1h 1m 1s remaining");
+    assert.equal(formatCountdown(3665n, 3600n), "0h 1m 5s remaining");
+  });
+  it("checks the latest block timestamp before sending and refuses expired signatures", async () => {
+    let blockTime = 2000n;
+    const client = { getChainId: async () => 9800, getBlock: async () => ({ timestamp: blockTime }) };
+    await assertFreshExpiry(client, 2000n);
+    blockTime = 2001n;
+    await assert.rejects(assertFreshExpiry(client, 2000n), (error) => safeError(error).includes("validUntil expiry has passed"));
+    const wrongChain = { getChainId: async () => 1, getBlock: async () => ({ timestamp: 1000n }) };
+    await assert.rejects(assertFreshExpiry(wrongChain, 2000n), (error) => safeError(error).includes("9800"));
+  });
+  it("caches the chain ID 9800 check per client and clears failed checks for retry", async () => {
+    let calls = 0;
+    let chain = 1;
+    const client = { getChainId: async () => { calls++; return chain; } };
+    await assert.rejects(assertTestnetRpc(client), (error) => safeError(error).includes("9800"));
+    assert.equal(calls, 1);
+    chain = 9800;
+    await assertTestnetRpc(client);
+    await assertTestnetRpc(client);
+    assert.equal(calls, 2);
   });
 });

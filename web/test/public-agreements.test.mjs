@@ -16,29 +16,34 @@ for (const file of ["agreements", "chain", "timeline", "lib", "abi/rewind"]) {
 await writeFile(new URL("config.js", directory), 'export const CONTRACT = "0x0000000000000000000000000000000000000011"; export const DEPLOY_BLOCK = 10320988n; export const publicClient = {};\n');
 const { publicClient, CONTRACT } = await import(new URL("config.js", directory));
 const { rewindAbi } = await import(new URL("abi/rewind.js", directory));
+const { safeError } = await import(new URL("lib.js", directory));
 const { enumerateAgreements, AGREEMENT_CAP, AGREEMENT_BATCH_SIZE, walletAgreements, agreementCoverage } = await import(new URL("agreements.js", directory));
 const { agreementsQueryOptions } = await import(new URL("chain.js", directory));
 const missingData = encodeErrorResult({ abi: rewindAbi, errorName: "AgreementNotFound" });
 const seller = "0x00000000000000000000000000000000000000aB";
 
-function setup(count, failures = new Map(), missing = { cause: { data: missingData } }) {
+function setup(count, failures = new Map(), missing = { cause: { data: missingData } }, chainId = 9800) {
   const reads = [];
   let active = 0;
   let maximum = 0;
-  publicClient.readContract = async (request) => {
-    reads.push(request);
-    active++;
-    maximum = Math.max(maximum, active);
-    await Promise.resolve();
-    active--;
-    const id = request.args[0];
-    if (failures.has(id)) throw failures.get(id);
-    if (id > BigInt(count)) throw missing;
-    return { buyer: CONTRACT, seller, amount: id * 100n, state: Number(id % 4n + 1n), termsHash: `0x${"00".repeat(32)}`, fulfilBy: 1n };
+  const client = {
+    getChainId: async () => chainId,
+    readContract: async (request) => {
+      reads.push(request);
+      active++;
+      maximum = Math.max(maximum, active);
+      await Promise.resolve();
+      active--;
+      const id = request.args[0];
+      if (failures.has(id)) throw failures.get(id);
+      if (id > BigInt(count)) throw missing;
+      return { buyer: CONTRACT, seller, amount: id * 100n, state: Number(id % 4n + 1n), termsHash: `0x${"00".repeat(32)}`, fulfilBy: 1n };
+    },
+    getLogs: async () => { throw new Error("Lists must not read logs"); },
+    getBlockNumber: async () => { throw new Error("Lists must not read block ranges"); },
   };
-  publicClient.getLogs = async () => { throw new Error("Lists must not read logs"); };
-  publicClient.getBlockNumber = async () => { throw new Error("Lists must not read block ranges"); };
-  return { reads, maximum: () => maximum };
+  Object.assign(publicClient, client);
+  return { client, reads, maximum: () => maximum };
 }
 
 describe("Agreement enumeration (offline)", () => {
@@ -132,6 +137,12 @@ describe("Agreement enumeration (offline)", () => {
       assert.equal(cache.getQueryData(agreementsQueryOptions.queryKey), first);
       assert.equal(cache.getQueryState(agreementsQueryOptions.queryKey).status, "error");
     } finally { cache.clear(); }
+  });
+
+  it("rejects enumeration when the RPC reports a non-9800 chain ID instead of returning no payments", async () => {
+    const { client, reads } = setup(0, new Map(), undefined, 1);
+    await assert.rejects(enumerateAgreements(client, CONTRACT), (error) => safeError(error).includes("9800"));
+    assert.equal(reads.length, 0);
   });
 
 });

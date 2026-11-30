@@ -72,7 +72,9 @@ a fulfilled payment or refund a still-funded payment strictly after `fulfilBy`.
 
 For both settlement actions, the contract loads the **stored buyer's key** via
 `pqcKeyStatus` at `0x0A02`, requiring registration, possession proof, algorithm
-ID 1 and a 2,592-byte public key. It checks expiry and a 4,627-byte signature,
+ID 1 and a 2,592-byte public key (four-output shape confirmed on testnet on
+18 November 2026; see [PQC key status probe](docs/evidence/terminal-output.md#pqc-key-status-probe-probe-pqcts)).
+It checks expiry and a 4,627-byte signature,
 then requires `pqcVerify` at `0x0A01` to return true for the exact 32-byte digest:
 
 ```text
@@ -150,6 +152,16 @@ readiness was not scored. **Stage 2 is not done; there is no stage 2 result.**
 - No disputes, arbitration or verification of physical delivery/work quality.
 - No Rewind token or token escrow; this contract holds native QOR.
 - No mainnet deployment or mainnet transaction flow for this project. Inherited mainnet configuration is not authorisation to use it.
+
+## Roadmap (v2, not implemented)
+
+The following contract hardening ideas from the [30 November 2026 review](docs/REVIEW.md) are **not done** and are deferred to a future v2 contract so the audited v1 deployment and on-chain evidence remain intact:
+
+- **Authorisation lifetime cap** (not implemented): bound the maximum `validUntil` lifetime accepted on-chain.
+- **Post-fulfilment timeout** (not implemented): allow timeout settlement if a fulfilled agreement is never released.
+- **Pull-payment** (not implemented): let recipients withdraw settled funds instead of pushing via `.call{value: ...}("")`.
+- **PQ-signed `markFulfilled`** (not implemented): require a contract-level post-quantum signature from the seller to mark fulfilment.
+- **Reject zero `termsHash`** (not implemented): revert in `createAgreement` when `termsHash == bytes32(0)`.
 
 ## Setup and commands
 

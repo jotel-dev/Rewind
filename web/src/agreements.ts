@@ -1,10 +1,11 @@
 import { ContractFunctionRevertedError, decodeErrorResult, isHex, type Address } from "viem";
 import { rewindAbi } from "./abi/rewind.js";
-import { sameAddress, type Agreement } from "./lib.js";
+import { assertTestnetRpc, sameAddress, type Agreement } from "./lib.js";
 
 export const AGREEMENT_CAP = 500;
 export const AGREEMENT_BATCH_SIZE = 10;
 type AgreementClient = {
+  getChainId: () => Promise<number>;
   readContract: (request: { address: Address; abi: typeof rewindAbi; functionName: "getAgreement"; args: readonly [bigint] }) => Promise<Agreement>;
 };
 export type AgreementRecord = { id: bigint; agreement: Agreement };
@@ -33,6 +34,7 @@ function agreementNotFound(error: unknown): boolean {
 
 /** IDs are contiguous and never deleted. Read bounded batches without an event index. */
 export async function enumerateAgreements(client: AgreementClient, contract: Address): Promise<AgreementList> {
+  await assertTestnetRpc(client);
   const payments: AgreementRecord[] = [];
   for (let start = 1; start <= AGREEMENT_CAP; start += AGREEMENT_BATCH_SIZE) {
     const ids = Array.from({ length: Math.min(AGREEMENT_BATCH_SIZE, AGREEMENT_CAP - start + 1) }, (_, index) => BigInt(start + index));
