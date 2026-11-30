@@ -1,5 +1,15 @@
-# Rewind
-[![Built on QoreChain](https://build.qorechain.io/badge/rewind.svg)](https://build.qorechain.io/p/rewind)
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="web/public/brand/rewind-logo-white.png">
+    <img alt="Rewind" src="web/public/brand/rewind-logo-black.png" width="320">
+  </picture>
+</h1>
+
+<p align="center">Lock first, release when agreed: post-quantum protected escrow for crypto payments.</p>
+
+<p align="center">
+  <a href="https://build.qorechain.io/p/rewind"><img src="https://build.qorechain.io/badge/rewind.svg" alt="Built on QoreChain"></a>
+</p>
 
 Rewind is native-QOR escrow on QoreChain testnet with buyer-authorised ML-DSA-87 release and refund.
 
@@ -179,6 +189,18 @@ For offline contract tests, `REWIND_SOLC_PATH` can select an existing Solidity
 0.8.28 compiler; otherwise Hardhat uses normal compiler discovery. The simulated
 test configuration loads no credentials. Deployment and CLI configuration are
 separate; see [contracts setup](contracts/README.md) and [web setup](web/README.md).
+
+### Deploy to Vercel
+
+- **Root Directory:** `web`
+- **Framework Preset:** `Vite`
+- **Install Command:** `npm install`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Environment Variables:**
+  - `VITE_RPC_URL=/rpc` (uses the `/rpc` rewrite in `web/vercel.json` to `https://evm-testnet.qore.host`)
+  - `VITE_REWIND_ADDRESS=0x775BbF36986FaBC54b64955c1D9b8EdB388E7c20`
+  - `VITE_REWIND_DEPLOY_BLOCK=10320988`
 
 ### Accounts and windows
 

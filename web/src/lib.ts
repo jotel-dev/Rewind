@@ -100,6 +100,21 @@ export function formatCountdown(deadline: bigint, now: bigint): string {
   return `${days ? `${days}d ` : ""}${hours}h ${minutes}m ${seconds % 60}s remaining`;
 }
 
+export function resolveRpcUrl(
+  value: string | undefined,
+  origin = typeof window !== "undefined" ? window.location.origin : undefined,
+): string {
+  const raw = value?.trim() || "https://evm-testnet.qore.host";
+  if (/^https?:\/\//i.test(raw)) {
+    new URL(raw);
+    return raw;
+  }
+  if (!raw.startsWith("/")) {
+    throw new Error("VITE_RPC_URL must be an http(s) URL or a root-relative path starting with /.");
+  }
+  return origin ? new URL(raw, origin).toString() : raw;
+}
+
 export function validatedParty(value: string): Address {
   try { return getAddress(value); } catch { throw new InputError("Enter a valid seller 0x address."); }
 }

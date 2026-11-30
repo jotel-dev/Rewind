@@ -9,7 +9,7 @@ for (const file of ["lib", "abi/rewind"]) {
   const result = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
   await writeFile(new URL(`../.review/tests/${file}.js`, import.meta.url), result.outputText);
 }
-const { assertFreshExpiry, assertTestnetRpc, formatCountdown, parseSignature, paymentId, safeError } = await import("../.review/tests/lib.js");
+const { assertFreshExpiry, assertTestnetRpc, formatCountdown, parseSignature, paymentId, resolveRpcUrl, safeError } = await import("../.review/tests/lib.js");
 const signature = `0x${"ab".repeat(4627)}`;
 const digest = `0x${"cd".repeat(32)}`;
 const exported = { id: "2", action: "refund", validUntil: "1800000000", digest, signature };
@@ -69,5 +69,11 @@ describe("Public signature import", () => {
     await assertTestnetRpc(client);
     await assertTestnetRpc(client);
     assert.equal(calls, 2);
+  });
+  it("resolves relative VITE_RPC_URL against origin while keeping absolute URLs working", () => {
+    assert.equal(resolveRpcUrl("/rpc", "https://rewind.vercel.app"), "https://rewind.vercel.app/rpc");
+    assert.equal(resolveRpcUrl("https://evm-testnet.qore.host", "https://rewind.vercel.app"), "https://evm-testnet.qore.host");
+    assert.equal(resolveRpcUrl(undefined, "https://rewind.vercel.app"), "https://evm-testnet.qore.host");
+    assert.throws(() => resolveRpcUrl("rpc", "https://rewind.vercel.app"), /root-relative/);
   });
 });
