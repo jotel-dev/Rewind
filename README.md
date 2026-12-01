@@ -11,6 +11,8 @@
   <a href="https://build.qorechain.io/p/rewind"><img src="https://build.qorechain.io/badge/rewind.svg" alt="Built on QoreChain"></a>
 </p>
 
+<p align="center">Live demo (read-only dashboard on QoreChain testnet): <a href="https://rewind-escrow.vercel.app">https://rewind-escrow.vercel.app</a></p>
+
 Rewind is native-QOR escrow on QoreChain testnet with buyer-authorised ML-DSA-87 release and refund.
 
 - A buyer locks payment with a seller, terms hash and fulfilment deadline.
@@ -29,7 +31,7 @@ Rewind is native-QOR escrow on QoreChain testnet with buyer-authorised ML-DSA-87
 
    Expected: **240 passing (240 nodejs)**, from the local run on 22 November 2026.
    Tests use Hardhat's simulated network and load no environment files or deployment credentials.
-3. In another terminal, from the repository root:
+3. Alternatively, open the [live demo](https://rewind-escrow.vercel.app) directly (read-only live view on QoreChain testnet), or run the web app locally in another terminal from the repository root:
 
    ```sh
    cd web
@@ -39,10 +41,10 @@ Rewind is native-QOR escrow on QoreChain testnet with buyer-authorised ML-DSA-87
    Review mode uses public defaults without loading project environment files.
 4. Open [agreement 1](http://127.0.0.1:5173/payment/1),
    [agreement 2](http://127.0.0.1:5173/payment/2) and
-   [agreement 3](http://127.0.0.1:5173/payment/3). No wallet is needed to read
+   [agreement 3](http://127.0.0.1:5173/payment/3) (or `/payment/1`, `/payment/2`, `/payment/3` on the live demo). No wallet is needed to read
    stored state and event timelines. The [home page](http://127.0.0.1:5173/)
    and [My payments](http://127.0.0.1:5173/payments) also show public agreements.
-   Review read-only; the demonstrated writes were made through the CLI runner.
+   The dashboard is a read-only live view; writes still go through the CLI runner.
 
 The app reads the real testnet RPC. Agreement lists enumerate IDs up to a
 500-ID cap; timelines filter by agreement ID from the recorded deployment block.
@@ -191,6 +193,8 @@ test configuration loads no credentials. Deployment and CLI configuration are
 separate; see [contracts setup](contracts/README.md) and [web setup](web/README.md).
 
 ### Deploy to Vercel
+
+Current deployment (read-only live view; writes still go through the CLI runner): [https://rewind-escrow.vercel.app](https://rewind-escrow.vercel.app)
 
 - **Root Directory:** `web`
 - **Framework Preset:** `Vite`

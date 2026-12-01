@@ -46,6 +46,7 @@ with an AI tool: **to be confirmed by the developer**.
 | 30 November 2026 | Prompt 24 (full prompt below) | Verify three independent-review web issues, fix chain-time countdown, fresh block-time expiry check before settlement send, and shared per-client chain ID 9800 assertion across all read paths with offline tests; add the 18 November 2026 PQC key status probe output, `docs/REVIEW.md`, and the v2 roadmap section in `README.md`. |
 | 30 November 2026 | Prompt 25 (full prompt below) | Replace the README plain-text title with a dark/light `<picture>` logo, tagline, and centered badge; add `web/vercel.json`, relative `VITE_RPC_URL` resolution with offline tests, `web/.env.example` Vercel notes, and a `Deploy to Vercel` section in `README.md`. |
 | 1 December 2026 | Prompt 26 (full prompt below) | Conduct a CSS/layout review for phones (360–430 px) and tablets (768 px) on `feature/mobile-polish` (browser tool unavailable for screenshots), fix mobile/tablet overflow, input font sizes (>= 16 px), 44 px tap targets, safe-area insets, and mobile blur/shadows without altering `>= 1024 px` desktop layout. |
+| 1 December 2026 | Prompt 27 (full prompt below) | Add the live demo URL (`https://rewind-escrow.vercel.app`) to `README.md` below the badge, in `Review in 5 minutes`, and in `Deploy to Vercel`, noting the dashboard is a read-only live view and writes still go through the CLI runner. |
 
 ### Prompt 18 — 21 November 2026
 
@@ -285,3 +286,8 @@ Step C: find the real problems and fix only those, mostly with media queries or 
 Hard rules: desktop rendering at 1440 px must stay visually identical. Take "after" screenshots at the same sizes under docs/screens/after/, compare the 1440 px pair for every page, and list any difference; if there is one, revert that change. Do not remove any feature, text, link or accessibility attribute. Do not change the order of the numbered nav or any wording.
 
 Step D: run lint, typecheck, tests and the plain build in web/, and npm test in contracts/. Append this prompt (1 December 2026) to the Prompt log in AI_USAGE.md. Commit on feature/mobile-polish with the message "style(web): responsive layout for phones and tablets". Do NOT merge and do NOT push. Report: the problems found, what changed, file names, the before/after comparison result, and anything you could not verify.
+
+### Prompt 27 — 1 December 2026
+
+Context: Rewind. Follow AGENTS.md. Never open or print any .env file or any secret. Do not run git push, pull or fetch, do not install packages, do not send transactions, and do NOT modify anything under contracts/ or docs/audit.
+Add a "Live demo" line to README.md directly below the badge at the top, centered like the lines above it: "Live demo (read-only dashboard on QoreChain testnet): https://rewind-escrow.vercel.app". Also mention the same URL in the "Review in 5 minutes" section as an alternative to running the web app locally, and in the "Deploy to Vercel" section as the current deployment. Say that writes still go through the CLI runner and the dashboard is a read-only live view. Change nothing else. Append this prompt (1 December 2026) to the Prompt log in AI_USAGE.md. Commit with the message "docs: add live demo link". Do not push. Report what changed.
