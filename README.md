@@ -148,7 +148,14 @@ reverts state changes if payment fails. See [contract tests](contracts/test/Rewi
 - **The buyer chooses signature expiry.** The contract enforces it but sets no maximum authorisation lifetime.
 - **Seller fulfilment has no contract-level PQ signature.** A compromised seller key, if admitted by its window, could mark fulfilment early and block the timeout refund. Moving funds still requires the buyer's PQ signature.
 - **Local mocks are deliberately forgeable, not real cryptography.** They test escrow rules and failure handling; real settlement evidence is separate.
-- **Use the web app as a live read-only view with QoreX.** The documented/tested connector path supports connection and reads, without a supported browser ML-DSA signing or QoreX EVM-send path. Demonstrated writes use the CLI runner. Injected-wallet write controls exist, but the browser's signature-paste flow has not been tested end to end on chain.
+- **Browser wallets and CLI:** QoreX supports connection and reads, and sends EVM transactions only if the installed wallet build supports `eth_sendTransaction` (older builds show a fallback to an injected EVM wallet or the CLI). Any EVM transaction requires a registered post-quantum key and a live EVM window for the sending account. Release and refund require an ML-DSA-87 signature generated with the CLI, because no browser wallet can sign ML-DSA messages yet. Demonstrated writes in the evidence index used the CLI runner; the browser's signature-paste flow has not been tested end to end on chain.
+
+## Using the live app
+
+- **QoreX wallet:** connects and reads testnet state, and attempts `eth_sendTransaction` normally; if the wallet build rejects `eth_sendTransaction` as unsupported, the UI offers an injected EVM wallet or the matching CLI command.
+- **Injected EVM wallets (MetaMask, Zerion, Phantom, etc.):** can add/switch to QoreChain Testnet (`9800` / `0x2648`) and send EVM transactions (`createAgreement`, `markFulfilled`, `release`, `refund`).
+- **Key and window requirement:** any EVM transaction on QoreChain requires a registered ML-DSA-87 key and a live EVM authorisation window for the connected address (shown in the Readiness panel above write actions).
+- **Release and refund signatures:** no browser wallet can sign ML-DSA-87 messages yet, so generate the signature locally with `cd contracts && npm run e2e -- sign <id> release` (or `refund`) and paste it into the browser UI, or broadcast with `--send` from the CLI.
 
 ## QCAI audit
 

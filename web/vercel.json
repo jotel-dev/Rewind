@@ -7,6 +7,10 @@
       "destination": "https://evm-testnet.qore.host"
     },
     {
+      "source": "/lcd-testnet/(.*)",
+      "destination": "https://api-testnet.qore.host/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

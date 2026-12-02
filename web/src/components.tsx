@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from "react";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { useAccount, useSendTransaction } from "wagmi";
 import { type Hex, type TransactionReceipt } from "viem";
 import { CONTRACT, publicClient, transactionUrl } from "./config.js";
-import { InputError, safeError, states } from "./lib.js";
+import { useReadiness } from "./chain.js";
+import { InputError, assertTestnetRpc, isUnsupportedWalletMethod, safeError, states, switchOrAddTestnetChain } from "./lib.js";
 
 export function Icon({ name = "arrow", size = 18 }: { name?: string; size?: number }) {
   const shapes: Record<string, ReactNode> = {
@@ -26,15 +28,15 @@ export function ChainText({ children }: { children: ReactNode }) { return <code 
 export function useTransaction() {
   const { address, chainId, connector } = useAccount();
   const send = useSendTransaction();
-  const [stage, setStage] = useState<"idle" | "wallet" | "pending" | "confirmed" | "failed">("idle");
+  const [stage, setStage] = useState<"idle" | "wallet" | "pending" | "confirmed" | "failed" | "unsupported">("idle");
   const [hash, setHash] = useState<Hex>();
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<TransactionReceipt>();
   async function submit(data: Hex, value = 0n) {
     setError(""); setHash(undefined); setReceipt(undefined); setStage("wallet");
     try {
-      if (!address || chainId !== 9800) throw new InputError("Connect a transaction-capable wallet on QoreChain testnet (9800).");
-      if (await publicClient.getChainId() !== 9800) throw new InputError("The configured RPC is not QoreChain testnet (9800). Nothing was sent.");
+      if (!address || chainId !== 9800) throw new InputError("Switch to QoreChain testnet (9800) before sending.");
+      await assertTestnetRpc(publicClient);
       await publicClient.call({ account: address, to: CONTRACT, data, value });
       const tx = await send.sendTransactionAsync({ account: address, chainId: 9800, to: CONTRACT, data, value });
       setHash(tx); setStage("pending");
@@ -43,17 +45,87 @@ export function useTransaction() {
       if (mined.status !== "success") throw new InputError("The transaction reverted on-chain. Gas and window allowances may have been consumed.");
       setStage("confirmed");
       return mined;
-    } catch (failure) { setStage("failed"); setError(safeError(failure)); }
+    } catch (failure) {
+      if (isUnsupportedWalletMethod(failure)) {
+        setStage("unsupported");
+        setError("");
+        return undefined;
+      }
+      setStage("failed");
+      setError(safeError(failure));
+    }
   }
   const busy = stage === "wallet" || stage === "pending";
   const qorex = connector?.id.toLowerCase().includes("qorex") || connector?.name.toLowerCase().includes("qorex");
   return { submit, stage, hash, error, receipt, busy, qorex };
 }
-export function TransactionStatus({ tx }: { tx: ReturnType<typeof useTransaction> }) {
-  if (tx.stage === "idle" && !tx.qorex) return null;
+export function SwitchTestnetButton({ className = "inline-button" }: { className?: string }) {
+  const { connector } = useAccount();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function handleSwitch() {
+    setError("");
+    setBusy(true);
+    try {
+      const provider = (await connector?.getProvider?.()) as { request?: (args: { method: string; params?: unknown[] }) => Promise<unknown> } | undefined;
+      if (!provider?.request) throw new InputError("Select QoreChain testnet (9800) in your wallet.");
+      await switchOrAddTestnetChain({ request: provider.request.bind(provider) });
+    } catch (failure) {
+      setError(safeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <>
+    <button type="button" className={className} onClick={() => void handleSwitch()} disabled={busy}>
+      {busy ? "Switching…" : "Add or switch to QoreChain Testnet"}
+    </button>
+    {error && <span role="alert"> {error}</span>}
+  </>;
+}
+export function ReadinessPanel() {
+  const { address } = useAccount();
+  const readiness = useReadiness(address);
+  if (!address) return null;
+  if (readiness.isPending) {
+    return <Notice>Checking post-quantum key and EVM window for <code>{address}</code>…</Notice>;
+  }
+  if (readiness.error) {
+    return <Notice error>Could not check account readiness. {safeError(readiness.error)} <button type="button" className="inline-button" onClick={() => void readiness.refetch()}>Check again</button></Notice>;
+  }
+  const data = readiness.data;
+  if (!data) return null;
+  const budgetQor = (Number(data.window.remainingValue) / 1_000_000).toFixed(4);
+  return <section className="notice readiness-panel" aria-label="Account readiness">
+    <div>
+      <p className="eyebrow">ACCOUNT READINESS · {data.ready ? "READY TO SEND" : "NOT READY"}</p>
+      <p>
+        Post-quantum key: <strong>{data.keyReady ? "registered and proven" : data.keyRegistered ? "unproven or unsupported format" : "not registered"}</strong>.
+        {" "}EVM window: <strong>{data.window.live ? "live" : data.window.found ? "expired or exhausted" : "not open"}</strong>
+        {data.window.found && <> · {data.window.remainingBlocks.toString()} blocks · {data.window.remainingTxs.toString()} txs · {budgetQor} QOR ({data.window.remainingValue.toString()} uqor) left</>}
+        .
+      </p>
+      {!data.ready && <p>Register your post-quantum key and open an EVM window for this account in QoreX or with the CLI, then check again.</p>}
+      <p><button type="button" className="inline-button" onClick={() => void readiness.refetch()} disabled={readiness.isFetching}>{readiness.isFetching ? "Checking…" : "Check again"}</button></p>
+    </div>
+  </section>;
+}
+export function TransactionStatus({ tx, cliCommand }: { tx: ReturnType<typeof useTransaction>; cliCommand?: string }) {
+  const [copied, setCopied] = useState(false);
+  if (tx.stage === "idle") return null;
+  if (tx.stage === "unsupported") {
+    return <Notice>
+      <p><strong>This QoreX build can't send EVM transactions yet.</strong></p>
+      <p>You can connect an injected EVM wallet, or run the matching CLI command from your terminal:</p>
+      <p><ConnectButton.Custom>{({ openConnectModal }) => <button type="button" className="inline-button" onClick={openConnectModal}>Connect injected EVM wallet</button>}</ConnectButton.Custom></p>
+      {cliCommand && <>
+        <pre className="command">{cliCommand}</pre>
+        <p><button type="button" className="inline-button" onClick={() => { void navigator.clipboard?.writeText(cliCommand).then(() => setCopied(true)); }}>{copied ? "Copied command" : "Copy command"}</button></p>
+      </>}
+    </Notice>;
+  }
   return <div className="transaction-status" aria-live="polite">
-    {tx.qorex && <p>The installed QoreX connector supports connection and reads. Use a transaction-capable injected wallet to send.</p>}
-    {tx.stage !== "idle" && <p className="mono">{({ idle: "", wallet: "AWAITING WALLET APPROVAL", pending: "PENDING ON TESTNET", confirmed: "CONFIRMED ON TESTNET", failed: "TRANSACTION FAILED OR UNCONFIRMED" })[tx.stage]}</p>}
+    <p className="mono">{({ idle: "", wallet: "AWAITING WALLET APPROVAL", pending: "PENDING ON TESTNET", confirmed: "CONFIRMED ON TESTNET", failed: "TRANSACTION FAILED OR UNCONFIRMED" })[tx.stage]}</p>
     {tx.hash && <a href={transactionUrl(tx.hash)} target="_blank" rel="noreferrer" className="hash-link">View transaction <Icon name="external" size={13} /><ChainText>{tx.hash}</ChainText></a>}
     {tx.receipt && <p>Gas used: <code>{tx.receipt.gasUsed.toString()}</code></p>}
     {tx.error && <p role="alert">{tx.error}</p>}

@@ -1,5 +1,6 @@
 import { decodeErrorResult, formatEther, getAddress, isHex, size, type Address, type Hex } from "viem";
 import { classifyEvmWindowRejection } from "@qorechain/evm";
+import { evmWindowStatus, type EvmWindow, type WindowFetchLike } from "@qorechain/evm/window";
 import { rewindAbi } from "./abi/rewind.js";
 
 export const states = ["None", "Funded", "Fulfilled", "Released", "Refunded"] as const;
@@ -28,7 +29,7 @@ export function safeError(error: unknown): string {
     visited.add(node);
     const item = node as Record<string, unknown>;
     if (typeof item.errorName === "string" && rewindAbi.some((entry) => entry.type === "error" && entry.name === item.errorName)) return `The contract returned ${item.errorName}.`;
-    if (item.code === 4001 || item.name === "UserRejectedRequestError") return "Request cancelled in your wallet. No confirmation was received.";
+    if (item.code === 4001 || item.name === "UserRejectedRequestError") return "Cancelled in the wallet.";
     if (item.code === 4902) return "Select QoreChain testnet (9800) in your wallet, then reconnect.";
     for (const data of [item.data, item.raw]) {
       if (typeof data === "string" && isHex(data)) {
@@ -113,6 +114,121 @@ export function resolveRpcUrl(
     throw new Error("VITE_RPC_URL must be an http(s) URL or a root-relative path starting with /.");
   }
   return origin ? new URL(raw, origin).toString() : raw;
+}
+
+export const QORECHAIN_TESTNET_ADD_PARAMS = {
+  chainId: "0x2648",
+  chainName: "QoreChain Testnet",
+  nativeCurrency: { name: "QOR", symbol: "QOR", decimals: 18 },
+  rpcUrls: ["https://evm-testnet.qore.host"],
+  blockExplorerUrls: ["https://dashboard.qorechain.io/explorer"],
+} as const;
+
+function hasErrorCode(error: unknown, code: number): boolean {
+  const queue = [error];
+  const visited = new Set<unknown>();
+  for (let n = 0; queue.length && n < 30; n++) {
+    const node = queue.shift();
+    if (!node || typeof node !== "object" || visited.has(node)) continue;
+    visited.add(node);
+    const item = node as Record<string, unknown>;
+    if (item.code === code) return true;
+    queue.push(item.cause, item.error, item.data);
+  }
+  return false;
+}
+
+export function isUnsupportedWalletMethod(error: unknown): boolean {
+  const queue = [error];
+  const visited = new Set<unknown>();
+  for (let n = 0; queue.length && n < 30; n++) {
+    const node = queue.shift();
+    if (!node || typeof node !== "object" || visited.has(node)) continue;
+    visited.add(node);
+    const item = node as Record<string, unknown>;
+    if (item.code === 4200 || item.name === "UnsupportedProviderMethodError" || item.name === "MethodNotSupportedRpcError") return true;
+    if (typeof item.message === "string" && (
+      /^QoreX: EVM method \S+ not yet supported/.test(item.message) ||
+      /eth_sendTransaction.*not (?:yet )?supported|unsupported method/i.test(item.message)
+    )) return true;
+    queue.push(item.cause, item.error, item.data);
+  }
+  return false;
+}
+
+export async function switchOrAddTestnetChain(provider: {
+  request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
+}): Promise<void> {
+  try {
+    await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: "0x2648" }] });
+  } catch (error) {
+    if (hasErrorCode(error, 4902)) {
+      await provider.request({ method: "wallet_addEthereumChain", params: [QORECHAIN_TESTNET_ADD_PARAMS] });
+      return;
+    }
+    throw error;
+  }
+}
+
+export const PQC_KEY_STATUS_ADDRESS = "0x0000000000000000000000000000000000000A02" as const;
+export const pqcKeyStatusAbi = [{
+  type: "function",
+  name: "pqcKeyStatus",
+  stateMutability: "view",
+  inputs: [{ name: "account", type: "address" }],
+  outputs: [
+    { name: "registered", type: "bool" },
+    { name: "algorithmId", type: "uint8" },
+    { name: "pubkey", type: "bytes" },
+    { name: "possessionProven", type: "bool" },
+  ],
+}] as const;
+
+export type AccountReadiness = {
+  keyRegistered: boolean;
+  algorithmId: number;
+  keyBytes: number;
+  possessionProven: boolean;
+  keyReady: boolean;
+  window: EvmWindow;
+  ready: boolean;
+};
+
+export async function readAccountReadiness(
+  client: {
+    getChainId: () => Promise<number>;
+    readContract: (request: {
+      address: Address;
+      abi: typeof pqcKeyStatusAbi;
+      functionName: "pqcKeyStatus";
+      args: readonly [Address];
+    }) => Promise<readonly [boolean, number, Hex, boolean]>;
+  },
+  restBase: string,
+  account: Address,
+  fetchFn?: WindowFetchLike,
+): Promise<AccountReadiness> {
+  await assertTestnetRpc(client);
+  const [[registered, algorithmId, pubkey, possessionProven], window] = await Promise.all([
+    client.readContract({
+      address: PQC_KEY_STATUS_ADDRESS,
+      abi: pqcKeyStatusAbi,
+      functionName: "pqcKeyStatus",
+      args: [account],
+    }),
+    evmWindowStatus({ rest: restBase, address: account, ...(fetchFn ? { fetch: fetchFn } : {}) }),
+  ]);
+  const keyBytes = size(pubkey);
+  const keyReady = Boolean(registered) && Boolean(possessionProven) && Number(algorithmId) === 1 && keyBytes === 2592;
+  return {
+    keyRegistered: Boolean(registered),
+    algorithmId: Number(algorithmId),
+    keyBytes,
+    possessionProven: Boolean(possessionProven),
+    keyReady,
+    window,
+    ready: keyReady && window.live,
+  };
 }
 
 export function validatedParty(value: string): Address {

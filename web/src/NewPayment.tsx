@@ -3,7 +3,7 @@ import { useAccount } from "wagmi";
 import { encodeFunctionData, keccak256, parseEther, parseEventLogs, toHex, zeroAddress } from "viem";
 import { rewindAbi } from "./abi/rewind.js";
 import { CONTRACT } from "./config.js";
-import { Icon, Notice, TransactionStatus, useTransaction } from "./components.js";
+import { Icon, Notice, ReadinessPanel, SwitchTestnetButton, TransactionStatus, useTransaction } from "./components.js";
 import { InputError, safeError, sameAddress, short, validatedParty } from "./lib.js";
 import { EscrowVault } from "./PaymentArtwork.js";
 import { RecentAgreements, TestnetExamples } from "./RecentAgreements.js";
@@ -80,7 +80,7 @@ export function NewPayment({ navigate }: { navigate: (path: string) => void }) {
     : tx.stage === "pending" ? "Waiting for testnet confirmation"
     : tx.stage === "wallet" ? "Preparing transaction and wallet approval"
     : !address ? "Connect a wallet" : !walletReady ? "Switch to QoreChain testnet"
-    : tx.qorex ? "Use a transaction-capable injected wallet" : Object.values(validation).some(Boolean) ? "Complete the payment details"
+    : Object.values(validation).some(Boolean) ? "Complete the payment details"
     : "Ready for simulation and wallet approval";
 
   return (
@@ -99,6 +99,7 @@ export function NewPayment({ navigate }: { navigate: (path: string) => void }) {
             <div><h2 id="payment-form-heading">Payment details</h2><p>Set the recipient, amount and terms before you deposit.</p></div>
             <span className="payment-chip"><span className="status-dot" /> QOR / TESTNET</span>
           </div>
+          <ReadinessPanel />
           <form onSubmit={create}>
             <label htmlFor="seller">Seller address</label>
             <input {...field("seller")} autoComplete="off" spellCheck={false} className="mono-input" placeholder="0x…" value={seller} onChange={(event) => setSeller(event.target.value)} />
@@ -135,8 +136,8 @@ export function NewPayment({ navigate }: { navigate: (path: string) => void }) {
                 <Icon name="lock" />{tx.busy ? "PROCESSING…" : "LOCK FUNDS"}<Icon />
               </button>
             )}
-            {!walletReady && <p className="button-hint">{address ? "Switch to QoreChain testnet to create a payment." : "Connect your wallet to create a payment."}</p>}
-            <TransactionStatus tx={tx} />
+            {!walletReady && <p className="button-hint">{address ? <>Switch to QoreChain testnet to create a payment. <SwitchTestnetButton /></> : "Connect your wallet to create a payment."}</p>}
+            <TransactionStatus tx={tx} cliCommand="cd contracts && npm run e2e -- create --fulfil-in 60" />
           </form>
         </section>
         <aside className="payment-aside">

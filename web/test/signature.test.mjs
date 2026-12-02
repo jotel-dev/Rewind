@@ -36,7 +36,7 @@ describe("Public signature import", () => {
     const taint = "PRIVATE_TEST_MARKER_NOT_A_REAL_CREDENTIAL";
     assert.throws(() => parseSignature(taint, 2n, "refund"), (error) => !error.message.includes(taint));
     assert.equal(safeError({ message: taint }).includes(taint), false);
-    assert.match(safeError({ code: 4001 }), /cancelled/);
+    assert.match(safeError({ code: 4001 }), /cancelled/i);
     assert.match(safeError({ cause: { data: { errorName: "AgreementNotFound", args: [taint] } } }), /AgreementNotFound/);
     assert.equal(safeError({ data: { errorName: taint } }).includes(taint), false);
   });

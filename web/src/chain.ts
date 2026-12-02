@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { type Address } from "viem";
 import { CONTRACT, DEPLOY_BLOCK, publicClient } from "./config.js";
+const REST_URL = typeof window !== "undefined" ? `${window.location.origin}/lcd-testnet` : "/lcd-testnet";
 import { rewindAbi } from "./abi/rewind.js";
 import { enumerateAgreements } from "./agreements.js";
-import { assertTestnetRpc } from "./lib.js";
+import { assertTestnetRpc, readAccountReadiness } from "./lib.js";
 import { readTimeline } from "./timeline.js";
 
 export function useHead() {
@@ -34,4 +36,13 @@ export function timelineQueryOptions(id: bigint | undefined) {
 }
 export function useTimeline(id: bigint | undefined) {
   return useQuery(timelineQueryOptions(id));
+}
+export function useReadiness(address: Address | undefined) {
+  return useQuery({
+    queryKey: ["readiness", CONTRACT, address],
+    queryFn: () => readAccountReadiness(publicClient, REST_URL, address!),
+    enabled: address !== undefined,
+    staleTime: 15000,
+    retry: 1,
+  });
 }
